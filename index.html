@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Flag Battle</title>
+  <style>
+    body {
+      background: #0b0f1a;
+      text-align: center;
+      color: white;
+      font-family: Arial;
+    }
+    h1 { color: cyan; }
+    canvas {
+      background: #000;
+      margin-top: 20px;
+    }
+    button {
+      margin-top: 20px;
+      padding: 15px 30px;
+      background: cyan;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    #winner {
+      margin-top: 20px;
+      font-size: 25px;
+      color: yellow;
+    }
+  </style>
+</head>
+<body>
+
+<h1>FLAG BATTLE</h1>
+<canvas id="game" width="400" height="400"></canvas>
+<br>
+<button onclick="start()">START</button>
+<div id="winner"></div>
+
+<!-- Sounds -->
+<audio id="startSound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="hitSound" src="https://www.soundjay.com/button/sounds/button-10.mp3"></audio>
+<audio id="winSound" src="https://www.soundjay.com/human/sounds/applause-8.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const center = 200;
+const radius = 180;
+
+const countries = [
+  {flag:"🇧🇩", name:"Bangladesh"},
+  {flag:"🇺🇸", name:"United States"},
+  {flag:"🇮🇳", name:"India"},
+  {flag:"🇵🇰", name:"Pakistan"},
+  {flag:"🇨🇳", name:"China"},
+  {flag:"🇯🇵", name:"Japan"},
+  {flag:"🇰🇷", name:"South Korea"},
+  {flag:"🇰🇵", name:"North Korea"},
+  {flag:"🇷🇺", name:"Russia"},
+  {flag:"🇺🇦", name:"Ukraine"},
+  {flag:"🇬🇧", name:"United Kingdom"},
+  {flag:"🇫🇷", name:"France"},
+  {flag:"🇩🇪", name:"Germany"},
+  {flag:"🇮🇹", name:"Italy"},
+  {flag:"🇪🇸", name:"Spain"},
+  {flag:"🇵🇹", name:"Portugal"},
+  {flag:"🇳🇱", name:"Netherlands"},
+  {flag:"🇧🇪", name:"Belgium"},
+  {flag:"🇨🇭", name:"Switzerland"},
+  {flag:"🇦🇹", name:"Austria"},
+  {flag:"🇸🇪", name:"Sweden"},
+  {flag:"🇳🇴", name:"Norway"},
+  {flag:"🇫🇮", name:"Finland"},
+  {flag:"🇩🇰", name:"Denmark"},
+  {flag:"🇵🇱", name:"Poland"},
+  {flag:"🇬🇷", name:"Greece"},
+  {flag:"🇹🇷", name:"Turkey"},
+  {flag:"🇸🇦", name:"Saudi Arabia"},
+  {flag:"🇦🇪", name:"United Arab Emirates"},
+  {flag:"🇶🇦", name:"Qatar"},
+  {flag:"🇰🇼", name:"Kuwait"},
+  {flag:"🇮🇷", name:"Iran"},
+  {flag:"🇮🇶", name:"Iraq"},
+  {flag:"🇪🇬", name:"Egypt"},
+  {flag:"🇿🇦", name:"South Africa"},
+  {flag:"🇳🇬", name:"Nigeria"},
+  {flag:"🇰🇪", name:"Kenya"},
+  {flag:"🇪🇹", name:"Ethiopia"},
+  {flag:"🇧🇷", name:"Brazil"},
+  {flag:"🇦🇷", name:"Argentina"},
+  {flag:"🇨🇦", name:"Canada"},
+  {flag:"🇲🇽", name:"Mexico"},
+  {flag:"🇦🇺", name:"Australia"},
+  {flag:"🇳🇿", name:"New Zealand"},
+  {flag:"🇸🇬", name:"Singapore"},
+  {flag:"🇲🇾", name:"Malaysia"},
+  {flag:"🇮🇩", name:"Indonesia"},
+  {flag:"🇹🇭", name:"Thailand"},
+  {flag:"🇻🇳", name:"Vietnam"},
+  {flag:"🇳🇵", name:"Nepal"}
+];
+
+let particles = [];
+let running = false;
+let startTime = 0;
+let duration = 0;
+
+const startSound = document.getElementById("startSound");
+const hitSound = document.getElementById("hitSound");
+const winSound = document.getElementById("winSound");
+
+// Broken side angle range (in radians) - half-width of the gap
+const gapHalf = Math.PI/6; // 30°
+
+// Rotation state
+let rotationAngle = 0;
+const rotationSpeed = 0.012; // radians per frame
+
+function createFlags() {
+  particles = [];
+  countries.forEach(c => {
+    particles.push({
+      x: center + Math.random()*100-50,
+      y: center + Math.random()*100-50,
+      dx: (Math.random()-0.5)*4,
+      dy: (Math.random()-0.5)*4,
+      flag: c.flag,
+      name: c.name,
+      size: 30 + Math.random()*10  // bigger flag
+    });
+  });
+}
+
+function drawCircle() {
+  const brokenStart = rotationAngle - gapHalf;
+  const brokenEnd   = rotationAngle + gapHalf;
+  ctx.beginPath();
+  ctx.arc(center, center, radius, brokenEnd, brokenStart + 2*Math.PI); // leave rotating gap
+  ctx.strokeStyle = "cyan";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+function update(time) {
+  if (!running) return;
+
+  // Advance the gap rotation each frame (modulo 2π for numeric hygiene)
+  rotationAngle = (rotationAngle + rotationSpeed) % (2 * Math.PI);
+
+  ctx.clearRect(0,0,400,400);
+  drawCircle();
+
+  particles.forEach((p,i) => {
+    p.x += p.dx;
+    p.y += p.dy;
+
+    let dist = Math.hypot(p.x-center, p.y-center);
+
+    if(dist > radius - 10){
+      let angle = Math.atan2(p.y-center, p.x-center);
+
+      // Normalize angle difference relative to the rotating gap center
+      let diff = angle - rotationAngle;
+      // Wrap diff into [-PI, PI]
+      diff = diff - 2*Math.PI * Math.round(diff / (2*Math.PI));
+
+      // Check if flag is in broken (rotating) gap
+      if(diff >= -gapHalf && diff <= gapHalf){
+        particles.splice(i,1);
+        hitSound.currentTime = 0;
+        hitSound.play();
+        return;
+      } else {
+        // bounce back
+        let nx = p.x - center;
+        let ny = p.y - center;
+        let len = Math.hypot(nx, ny);
+        p.x = center + (nx/len)*(radius-10);
+        p.y = center + (ny/len)*(radius-10);
+
+        // reverse velocity
+        p.dx *= -1;
+        p.dy *= -1;
+      }
+    }
+
+    ctx.font = p.size + "px Arial";
+    ctx.fillText(p.flag, p.x - p.size/2, p.y + p.size/2);
+  });
+
+  if(time - startTime > duration && particles.length > 1){
+    // randomly remove a flag
+    let idx = Math.floor(Math.random()*particles.length);
+    particles.splice(idx,1);
+    hitSound.currentTime = 0;
+    hitSound.play();
+  }
+
+  if(particles.length === 1){
+    document.getElementById("winner").innerText =
+      "🏆 Winner: " + particles[0].flag + " " + particles[0].name;
+    winSound.play();
+    running = false;
+    return;
+  }
+
+  requestAnimationFrame(update);
+}
+
+function start(){
+  document.getElementById("winner").innerText = "";
+  createFlags();
+  duration = 30000 + Math.random()*10000;
+  rotationAngle = 0;
+  startSound.play();
+  running = true;
+  startTime = performance.now();
+  requestAnimationFrame(update);
+}
+</script>
+</body>
+</html>
